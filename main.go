@@ -1,64 +1,19 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
-	"net"
-	"strings"
-	"sync"
-)
-
-type Player struct {
-	ID   int
-	Wood int
-}
-
-var (
-	mu      sync.Mutex
-	players = map[int]*Player{}
-	nextID  = 1
+	"net/http"
+	"os"
 )
 
 func main() {
-	ln, err := net.Listen("tcp", ":7777")
-	if err != nil {
-		panic(err)
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tap Coin Game</title><style>body{text-align:center;font-family:sans-serif;background:#111;color:white}h1{font-size:50px}#coin{font-size:120px;cursor:pointer}button{padding:15px 30px;font-size:20px;background:gold;border:none;border-radius:20px}</style></head><body><h1>🪙 TAP COIN</h1><p>Coin: <span id="c">0</span></p><div id="coin" onclick="tap()">🪙</div><br><br><button onclick="tap()">TAP TO EARN</button><p>বন্ধুদের পাঠাও, যে বেশি কয়েন পাবে সে জিতবে!</p><script>let c=localStorage.getItem('coin')||0;c=parseInt(c);document.getElementById('c').innerText=c;function tap(){c++;document.getElementById('c').innerText=c;localStorage.setItem('coin',c);}</script></body></html>`)
+	})
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "10000"
 	}
-	fmt.Println("Server চালু: :7777")
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			continue
-		}
-		go handle(conn)
-	}
-}
-
-func handle(conn net.Conn) {
-	defer conn.Close()
-	mu.Lock()
-	p := &Player{ID: nextID}
-	nextID++
-	players[p.ID] = p
-	mu.Unlock()
-	fmt.Fprintf(conn, "WELCOME %d\n", p.ID)
-	scanner := bufio.NewScanner(conn)
-	for scanner.Scan() {
-		parts := strings.Fields(scanner.Text())
-		if len(parts) == 0 {
-			continue
-		}
-		mu.Lock()
-		switch parts[0] {
-		case "GATHER_WOOD":
-			p.Wood += 1
-			fmt.Fprintf(conn, "OK wood=%d\n", p.Wood)
-		default:
-			fmt.Fprintf(conn, "ERR অজানা কমান্ড\n")
-		}
-		mu.Unlock()
-	}
-	mu.Lock()
-	delete(players, p.ID)
-	mu.Unlock()
+	http.ListenAndServe(":"+port, nil)
 }
